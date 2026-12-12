@@ -5,6 +5,7 @@ import { useProposal, useStartProposal } from '@/hooks/use-proposal'
 import { ApiError } from '@/lib/api/types'
 import { errorMessage } from '@/lib/error-messages'
 import { nextScope } from '@/lib/para'
+import { Review } from './review'
 
 export function ProposalPage({ proposalId }: { proposalId: string }) {
   const pages = usePages()
@@ -32,5 +33,5 @@ export function ProposalPage({ proposalId }: { proposalId: string }) {
     const failure = startProposal.error ?? new ApiError(proposal.error!)
     return <AnalysisError message={errorMessage(failure)} onRetry={retry} isRetrying={startProposal.isPending} />
   }
-  return <h1 className="text-3xl font-bold tracking-tight md:text-5xl">Revisa la propuesta</h1>
+  return <Review proposal={proposal} changes={proposal.changes!} />
 }
