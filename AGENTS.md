@@ -55,6 +55,18 @@ There is no test runner: validate changes with `lint`, `build` and the browser.
 - Not decided yet, ask before assuming: cookie or bearer session, and how the browser reaches the API. The backend has no CORS and Vite has no proxy configured.
 - Never call `apply` or `undo` without an explicit user action.
 
+## Deployment
+
+The `oracle-dev-front` stack (`infra/hosting.yml`, region `eu-south-2`) is a private S3 bucket behind CloudFront: https://d3fg3ugbcqvkxj.cloudfront.net. It is public, and there is no CI: publishing is manual.
+
+```bash
+bun run build
+aws s3 sync dist/ s3://oracle-dev-front-891377214100 --delete
+aws cloudfront create-invalidation --distribution-id E17R43EFMUBR5L --paths "/*"
+```
+
+Only `/` works when opened directly. Before adding more routes, make CloudFront serve `index.html` for them.
+
 ## Conventions
 
 - UI text in Spanish; identifiers and comments in English.
