@@ -1,6 +1,13 @@
 import { createFileRoute } from '@tanstack/react-router'
-import { ChatPage } from '@/features/chat'
+import { ConnectPage } from '@/features/connect'
 
 export const Route = createFileRoute('/')({
-  component: ChatPage,
+  validateSearch: (search: Record<string, unknown>): { error?: string } =>
+    typeof search.error === 'string' ? { error: search.error } : {},
+  component: ConnectRoute,
 })
+
+function ConnectRoute() {
+  const { error } = Route.useSearch()
+  return <ConnectPage authError={error} />
+}

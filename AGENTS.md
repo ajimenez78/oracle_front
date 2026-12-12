@@ -9,13 +9,13 @@ Both live in the backend repository, normally cloned next to this one:
 - `../oracle_back/openapi.yaml`: the API contract. Read it before writing a service or an API type. If it does not cover what the UI needs, change the contract first; do not invent endpoints or fields.
 - `../oracle_back/README.md`: product scope and rules.
 
-`README.md` in this repository is still the Vite template and says nothing about the project.
+`doc/design/` has the sketches and the approved design of the screens.
 
 ## Current state
 
-- The only screen is a chat at `/` with simulated in-memory data. It predates the current scope, which excludes a chatbot: use it as a reference for code patterns, not as the product. Ask before extending or deleting it.
-- There are no API calls, sign-in, environment variables or tests.
-- Zustand is installed but not used yet.
+- The whole flow works on simulated data: connect (`/`), review (`/proposals/$proposalId`), organization and activity. There are no API calls, real sign-in or environment variables.
+- The simulated backend lives in memory, so reloading goes back to `/`.
+- With the suggested destinations nothing fails. To see the errors: move "Resumen de un libro" to "Recursos / Biblioteca" (the move fails), or integrate "Ideas para el lanzamiento" into "Recursos / Marketing" and undo it (conflict).
 
 ## Commands
 
@@ -24,21 +24,25 @@ Use Bun, not npm (`bun.lock` is the only lockfile).
 ```bash
 bun install
 bun run dev       # http://localhost:5173
+bun test          # one file: bun test tests/para.test.ts
 bun run lint
 bun run build     # type check (tsc -b) and production build
 bunx shadcn add <component>
 ```
 
-There is no test runner: validate changes with `lint`, `build` and the browser.
+Tests cover the logic in `src/lib/` and `src/stores/`, and live in `tests/` because `tsc` does not know the types of Bun. There are no component tests: check the screens in the browser. `bun run dev` may reload the page the first time it finds a dependency, which restarts the demo.
 
 ## Architecture
 
-`src/routes/` (thin, file-based) -> `src/features/<feature>/` -> `src/components/ui/` and `src/lib/`
+`src/routes/` (thin, file-based) -> `src/features/<feature>/` -> `src/components/`, `src/hooks/`, `src/stores/` and `src/lib/`
 
-- A route file only connects a URL to a page component. Each feature exports its page from `index.ts`; routes import from there, not from inside the feature.
-- Data flows `services/` (async functions, no React) -> `hooks/` (TanStack Query, with the query keys of the feature in one object) -> page component -> presentational components through props. Components do not call services directly.
-- Server data lives in the TanStack Query cache; do not copy it to Zustand or `useState`. The default `staleTime` is 60 seconds (`src/lib/query-client.ts`), and the `queryClient` is also in the router context for route loaders.
-- Forms use React Hook Form with a Zod schema from `schemas/`; the form type is inferred from the schema.
+- A route file only connects a URL to a page component. Each feature exports its page from `index.ts`; features do not import from each other.
+- `src/lib/api/` is the only door to the backend. `types.ts` mirrors the contract, `mock-server.ts` follows its rules and errors, and `client.ts` chooses the implementation: the real one replaces it there. `connectNotion` has no equivalent call: it stands for the OAuth redirect.
+- Data flows `lib/api` -> `hooks/` (TanStack Query) -> page component -> presentational components through props. Components do not call the API directly.
+- The loader of `src/routes/_app.tsx` guards every screen that needs a session: `unauthorized` redirects to `/`.
+- Server data lives in the TanStack Query cache; do not copy it to Zustand or `useState`. The exception is `stores/batch-store.ts`, the applied batches, because the contract has no endpoint to list them.
+- `stores/review-store.ts` keeps the decisions of the user and the active proposal, which the review screen and the side panel share. `hooks/use-review.ts` ignores changes whose note has already moved, because the API does not reject an outdated proposal.
+- The contract has no category either. `lib/para.ts` gets it from the page tree and the paths: a root is a top-level page named like a category, its children are folders, and the rest are notes.
 
 ## Pitfalls
 
@@ -59,7 +63,7 @@ There is no test runner: validate changes with `lint`, `build` and the browser.
 
 The `oracle-dev-front` stack (`infra/hosting.yml`, region `eu-south-2`) is a private S3 bucket behind CloudFront: https://d3fg3ugbcqvkxj.cloudfront.net. It is public.
 
-Every push to `main`, `develop`, `feature/*`, `bugfix/*`, `release/*` or `hotfix/*` runs lint and build and publishes the site (`.github/workflows/deploy-dev.yml`). Treat those pushes as deployments: all branches share this one site, so the last push replaces whatever was there.
+Every push to `main`, `develop`, `feature/*`, `bugfix/*`, `release/*` or `hotfix/*` runs tests, lint and build and publishes the site (`.github/workflows/deploy-dev.yml`). Treat those pushes as deployments: all branches share this one site, so the last push replaces whatever was there.
 
 The branches are listed both in the workflow and in the trust policy of `DeployRole`; change them together. The workflow does not deploy `infra/hosting.yml`. After changing it, run:
 
@@ -68,7 +72,7 @@ aws cloudformation deploy --region eu-south-2 --stack-name oracle-dev-front \
   --template-file infra/hosting.yml --capabilities CAPABILITY_NAMED_IAM
 ```
 
-Only `/` works when opened directly. Before adding more routes, make CloudFront serve `index.html` for them.
+The template includes a CloudFront function (`SpaFallback`) that serves `index.html` for the routes of the app. **It is not deployed yet**: until then, only `/` can be opened directly or reloaded on the public site.
 
 ## Conventions
 
