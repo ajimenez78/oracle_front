@@ -1,0 +1,40 @@
+# Builds the site and publishes it to the dev environment. All these branches
+# share one site, so it shows the last push, whatever its branch.
+# Needs the repository variables AWS_DEPLOY_ROLE_ARN (IAM role assumed through
+# OIDC), SITE_BUCKET and DISTRIBUTION_ID: the outputs of infra/hosting.yml.
+name: Deploy dev
+
+on:
+  push:
+    branches: [main, develop, "feature/**", "bugfix/**", "release/**", "hotfix/**"]
+
+permissions:
+  contents: read
+  id-token: write # lets the job request the OIDC token for AWS
+
+concurrency:
+  group: deploy-dev
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: oven-sh/setup-bun@v2
+
+      - run: bun install --frozen-lockfile
+
+      - run: bun run lint
+
+      - run: bun run build
+
+      - uses: aws-actions/configure-aws-credentials@v6
+        with:
+          role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
+          aws-region: eu-south-2
+
+      - run: aws s3 sync dist/ "s3://${{ vars.SITE_BUCKET }}" --delete
+
+      - run: aws cloudfront create-invalidation --distribution-id "${{ vars.DISTRIBUTION_ID }}" --paths "/*"

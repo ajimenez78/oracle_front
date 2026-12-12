@@ -57,12 +57,15 @@ There is no test runner: validate changes with `lint`, `build` and the browser.
 
 ## Deployment
 
-The `oracle-dev-front` stack (`infra/hosting.yml`, region `eu-south-2`) is a private S3 bucket behind CloudFront: https://d3fg3ugbcqvkxj.cloudfront.net. It is public, and there is no CI: publishing is manual.
+The `oracle-dev-front` stack (`infra/hosting.yml`, region `eu-south-2`) is a private S3 bucket behind CloudFront: https://d3fg3ugbcqvkxj.cloudfront.net. It is public.
+
+Every push to `main`, `develop`, `feature/*`, `bugfix/*`, `release/*` or `hotfix/*` runs lint and build and publishes the site (`.github/workflows/deploy-dev.yml`). Treat those pushes as deployments: all branches share this one site, so the last push replaces whatever was there.
+
+The branches are listed both in the workflow and in the trust policy of `DeployRole`; change them together. The workflow does not deploy `infra/hosting.yml`. After changing it, run:
 
 ```bash
-bun run build
-aws s3 sync dist/ s3://oracle-dev-front-891377214100 --delete
-aws cloudfront create-invalidation --distribution-id E17R43EFMUBR5L --paths "/*"
+aws cloudformation deploy --region eu-south-2 --stack-name oracle-dev-front \
+  --template-file infra/hosting.yml --capabilities CAPABILITY_NAMED_IAM
 ```
 
 Only `/` works when opened directly. Before adding more routes, make CloudFront serve `index.html` for them.

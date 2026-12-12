@@ -56,6 +56,44 @@ Resources:
               StringEquals:
                 AWS:SourceArn: !Sub "arn:aws:cloudfront::${AWS::AccountId}:distribution/${SiteDistribution}"
 
+  # Assumed by .github/workflows/deploy-dev.yml through GitHub OIDC
+  DeployRole:
+    Type: AWS::IAM::Role
+    Properties:
+      RoleName: oracle-front-github-deploy
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal:
+              Federated: !Sub "arn:aws:iam::${AWS::AccountId}:oidc-provider/token.actions.githubusercontent.com"
+            Action: sts:AssumeRoleWithWebIdentity
+            Condition:
+              StringEquals:
+                token.actions.githubusercontent.com:aud: sts.amazonaws.com
+              StringLike:
+                token.actions.githubusercontent.com:sub:
+                  - repo:ajimenez78@14240721/oracle_front@1426646073:ref:refs/heads/main
+                  - repo:ajimenez78@14240721/oracle_front@1426646073:ref:refs/heads/develop
+                  - repo:ajimenez78@14240721/oracle_front@1426646073:ref:refs/heads/feature/*
+                  - repo:ajimenez78@14240721/oracle_front@1426646073:ref:refs/heads/bugfix/*
+                  - repo:ajimenez78@14240721/oracle_front@1426646073:ref:refs/heads/release/*
+                  - repo:ajimenez78@14240721/oracle_front@1426646073:ref:refs/heads/hotfix/*
+      Policies:
+        - PolicyName: publish-site
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Effect: Allow
+                Action: s3:ListBucket
+                Resource: !GetAtt SiteBucket.Arn
+              - Effect: Allow
+                Action: [s3:PutObject, s3:DeleteObject]
+                Resource: !Sub "${SiteBucket.Arn}/*"
+              - Effect: Allow
+                Action: cloudfront:CreateInvalidation
+                Resource: !Sub "arn:aws:cloudfront::${AWS::AccountId}:distribution/${SiteDistribution}"
+
 Outputs:
   BucketName:
     Value: !Ref SiteBucket
@@ -63,3 +101,5 @@ Outputs:
     Value: !Ref SiteDistribution
   SiteUrl:
     Value: !Sub "https://${SiteDistribution.DomainName}"
+  DeployRoleArn:
+    Value: !GetAtt DeployRole.Arn
