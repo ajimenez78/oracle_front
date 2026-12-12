@@ -33,5 +33,5 @@ export function ProposalPage({ proposalId }: { proposalId: string }) {
     const failure = startProposal.error ?? new ApiError(proposal.error!)
     return <AnalysisError message={errorMessage(failure)} onRetry={retry} isRetrying={startProposal.isPending} />
   }
-  return <Review proposal={proposal} changes={proposal.changes!} />
+  return <Review proposal={proposal} />
 }

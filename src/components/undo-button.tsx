@@ -2,7 +2,7 @@ import { Button } from '@/components/ui/button'
 import { useUndoChangeSet } from '@/hooks/use-change-sets'
 import { ApiError } from '@/lib/api/types'
 import { errorMessage } from '@/lib/error-messages'
-import type { Batch } from '@/stores/batch-store'
+import { hasAppliedMoves, type Batch } from '@/stores/batch-store'
 
 function conflictTitles(error: unknown, batch: Batch) {
   if (!(error instanceof ApiError) || error.code !== 'undo_conflict') return []
@@ -15,7 +15,7 @@ export function UndoButton({ batch }: { batch: Batch }) {
   const titles = conflictTitles(undo.error, batch)
 
   if (batch.undone) return <span className="rounded-lg bg-muted px-4 py-2 font-medium">Deshecho</span>
-  if (batch.moves.every((move) => move.failed)) return null
+  if (!hasAppliedMoves(batch)) return null
 
   return (
     <div className="flex max-w-sm flex-col items-end gap-2">

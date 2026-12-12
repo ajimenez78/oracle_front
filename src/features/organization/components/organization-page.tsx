@@ -6,7 +6,7 @@ import { usePages } from '@/hooks/use-pages'
 import { formatNotes } from '@/lib/format'
 import { summarizePages } from '@/lib/para'
 import { cn } from '@/lib/utils'
-import { useBatchStore } from '@/stores/batch-store'
+import { hasAppliedMoves, useBatchStore } from '@/stores/batch-store'
 import { LastChange } from './last-change'
 import { UnorganizedPanel } from './unorganized-panel'
 
@@ -15,7 +15,7 @@ export function OrganizationPage() {
   const pages = usePages()
   const { counts, total, unorganized } = summarizePages(pages)
   const lastBatch = useBatchStore((state) => state.batches.at(0))
-  const hasAppliedChanges = !!lastBatch && !lastBatch.undone
+  const hasAppliedChanges = !!lastBatch && hasAppliedMoves(lastBatch)
   const hasUnorganized = unorganized.length > 0
   const panelTitle = `${formatNotes(unorganized.length)} por organizar`
 

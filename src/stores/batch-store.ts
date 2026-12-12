@@ -17,6 +17,8 @@ export interface Batch {
   moves: BatchMove[]
 }
 
+export const hasAppliedMoves = (batch: Batch) => !batch.undone && batch.moves.some((move) => !move.failed)
+
 export function buildBatch(
   proposal: Proposal,
   approved: ApprovedChange[],

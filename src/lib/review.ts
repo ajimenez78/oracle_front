@@ -1,4 +1,4 @@
-import type { ApprovedChange, Change, Option } from '@/lib/api/types'
+import type { ApprovedChange, Change, Option, Page } from '@/lib/api/types'
 import { categoryOfPath, type CategoryCounts } from '@/lib/para'
 
 export interface Decision {
@@ -8,6 +8,12 @@ export interface Decision {
 
 /** What the user decided, by change id. */
 export type Decisions = Record<string, Decision>
+
+/** Changes whose note is still where the proposal found it. */
+export function pendingChanges(changes: Change[], pages: Page[]) {
+  const parentIds = new Map(pages.map((page) => [page.id, page.parentId ?? null]))
+  return changes.filter((change) => parentIds.get(change.pageId) === change.from.id)
+}
 
 export const initialDecisions = (changes: Change[]): Decisions =>
   Object.fromEntries(

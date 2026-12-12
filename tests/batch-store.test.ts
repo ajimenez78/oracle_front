@@ -1,5 +1,5 @@
 import { beforeEach, expect, test } from 'bun:test'
-import { buildBatch, useBatchStore, type Batch } from '@/stores/batch-store'
+import { buildBatch, hasAppliedMoves, useBatchStore, type Batch } from '@/stores/batch-store'
 import { connected, readyProposal } from './helpers'
 
 const batch = (id: string): Batch => ({ id, label: id, appliedAt: new Date(), undone: false, moves: [] })
@@ -45,4 +45,12 @@ test('marks only one batch as undone', () => {
   useBatchStore.setState({ batches: [batch('second'), batch('first')] })
   useBatchStore.getState().markUndone('first')
   expect(useBatchStore.getState().batches.map(({ undone }) => undone)).toEqual([false, true])
+})
+
+test('a batch has applied moves unless it was undone or everything failed', () => {
+  const move = { pageId: 'note', title: 'Nota', from: 'Notas', to: 'Recursos', failed: false }
+  const failedMove = { ...move, failed: true }
+  expect(hasAppliedMoves({ ...batch('a'), moves: [move, failedMove] })).toBe(true)
+  expect(hasAppliedMoves({ ...batch('b'), moves: [failedMove] })).toBe(false)
+  expect(hasAppliedMoves({ ...batch('c'), moves: [move], undone: true })).toBe(false)
 })

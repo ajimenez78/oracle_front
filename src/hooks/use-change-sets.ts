@@ -3,6 +3,7 @@ import { pagesQuery } from '@/hooks/use-pages'
 import { api } from '@/lib/api/client'
 import type { ApprovedChange, Proposal } from '@/lib/api/types'
 import { buildBatch, useBatchStore } from '@/stores/batch-store'
+import { useReviewStore } from '@/stores/review-store'
 
 /** Also when no screen is using the pages, so the next one does not show old counts. */
 const refetchPages = (queryClient: QueryClient) =>
@@ -11,18 +12,20 @@ const refetchPages = (queryClient: QueryClient) =>
 interface ApplyInput {
   proposal: Proposal
   approved: ApprovedChange[]
-  label: string
 }
 
 export function useApplyProposal() {
   const queryClient = useQueryClient()
-  const addBatch = useBatchStore((state) => state.addBatch)
+  const { batches, addBatch } = useBatchStore()
+  const finishReview = useReviewStore((state) => state.finish)
+  const label = batches.length === 0 ? 'Organización inicial' : 'Integración de notas'
 
   return useMutation({
     mutationFn: ({ proposal, approved }: ApplyInput) => api.applyProposal(proposal.id, approved),
-    onSuccess: async (response, { proposal, approved, label }) => {
+    onSuccess: async (response, { proposal, approved }) => {
       await refetchPages(queryClient)
       addBatch(buildBatch(proposal, approved, response, label))
+      finishReview(proposal.id)
     },
   })
 }

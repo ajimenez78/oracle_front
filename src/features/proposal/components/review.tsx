@@ -1,40 +1,44 @@
 import { useState } from 'react'
-import { useNavigate } from '@tanstack/react-router'
+import { Link, useNavigate } from '@tanstack/react-router'
 import { ParaCards } from '@/components/para-cards'
 import { useApplyProposal } from '@/hooks/use-change-sets'
 import { usePages } from '@/hooks/use-pages'
-import type { Change, Proposal } from '@/lib/api/types'
+import { useReview } from '@/hooks/use-review'
+import type { Proposal } from '@/lib/api/types'
 import { errorMessage } from '@/lib/error-messages'
 import { summarizePages } from '@/lib/para'
-import { countsAfter, initialDecisions, toApprovedChanges, type Decision } from '@/lib/review'
+import { countsAfter } from '@/lib/review'
 import { cn } from '@/lib/utils'
 import { ApplyBar } from './apply-bar'
 import { ChangeList } from './change-list'
 import { DoubtCard } from './doubt-card'
 
-interface ReviewProps {
-  proposal: Proposal
-  changes: Change[]
-}
-
-export function Review({ proposal, changes }: ReviewProps) {
-  const [decisions, setDecisions] = useState(() => initialDecisions(changes))
+export function Review({ proposal }: { proposal: Proposal }) {
+  const pages = usePages()
+  const { changes, decisions, decide, approved } = useReview(proposal.id, proposal.changes!, pages)
+  const [counts] = useState(() => summarizePages(pages).counts)
   const [isEditing, setIsEditing] = useState(false)
-  const { counts } = summarizePages(usePages())
   const applyProposal = useApplyProposal()
   const navigate = useNavigate()
 
-  const approved = toApprovedChanges(changes, decisions)
   const doubts = changes.filter((change) => change.options.length > 1)
-
-  const decide = (changeId: string, decision: Partial<Decision>) =>
-    setDecisions((current) => ({ ...current, [changeId]: { ...current[changeId], ...decision } }))
 
   const apply = () =>
     applyProposal.mutate(
-      { proposal, approved, label: 'Organización inicial' },
+      { proposal, approved },
       { onSuccess: () => navigate({ to: '/organization', replace: true }) },
     )
+
+  if (changes.length === 0) {
+    return (
+      <div className="flex flex-col items-center gap-4 py-12 text-center text-lg">
+        <p>Estas notas ya se han movido. La propuesta no está al día.</p>
+        <Link to="/organization" className="underline">
+          Ir a Organización
+        </Link>
+      </div>
+    )
+  }
 
   return (
     <div className="flex flex-col gap-6">
@@ -67,7 +71,7 @@ export function Review({ proposal, changes }: ReviewProps) {
       )}
       <ApplyBar
         approvedCount={approved.length}
-        isApplying={applyProposal.isPending}
+        isApplying={applyProposal.isPending || applyProposal.isSuccess}
         isEditing={isEditing}
         onToggleEdit={() => setIsEditing(!isEditing)}
         onApply={apply}

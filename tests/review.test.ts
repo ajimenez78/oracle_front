@@ -2,7 +2,7 @@ import { expect, test } from 'bun:test'
 import { ApiError } from '@/lib/api/types'
 import { errorMessage } from '@/lib/error-messages'
 import { summarizePages } from '@/lib/para'
-import { countsAfter, initialDecisions, selectedOption, toApprovedChanges } from '@/lib/review'
+import { countsAfter, initialDecisions, pendingChanges, selectedOption, toApprovedChanges } from '@/lib/review'
 import { allPages, connected, readyProposal } from './helpers'
 
 async function firstReview() {
@@ -46,4 +46,16 @@ test('explains errors by code', () => {
   const conflict = new ApiError({ code: 'undo_conflict', message: 'internal text' })
   expect(errorMessage(conflict)).toBe('No se ha deshecho nada: algunas notas se movieron después.')
   expect(errorMessage(new Error('internal text'))).toBe('Algo ha fallado. Inténtalo de nuevo.')
+})
+
+test('changes whose note was already moved are no longer pending', async () => {
+  const api = await connected()
+  const outdated = await readyProposal(api)
+  const other = await readyProposal(api, ['note-launch'])
+  expect(pendingChanges(outdated.changes, await allPages(api))).toHaveLength(8)
+
+  await api.applyProposal(other.id, toApprovedChanges(other.changes, initialDecisions(other.changes)))
+  const pending = pendingChanges(outdated.changes, await allPages(api))
+  expect(pending).toHaveLength(7)
+  expect(pending.map((change) => change.pageId)).not.toContain('note-launch')
 })

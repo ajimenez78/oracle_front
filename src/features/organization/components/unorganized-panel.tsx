@@ -1,4 +1,3 @@
-import { useState } from 'react'
 import { X } from 'lucide-react'
 import { AnalysisError, AnalysisProgress } from '@/components/analysis-state'
 import { Button } from '@/components/ui/button'
@@ -7,6 +6,8 @@ import { ApiError, type Page } from '@/lib/api/types'
 import { errorMessage } from '@/lib/error-messages'
 import { formatNotes } from '@/lib/format'
 import { nextScope } from '@/lib/para'
+import { pendingChanges } from '@/lib/review'
+import { useReviewStore } from '@/stores/review-store'
 import { Suggestions } from './suggestions'
 
 interface UnorganizedPanelProps {
@@ -16,14 +17,13 @@ interface UnorganizedPanelProps {
   onClose: () => void
 }
 
-/** Stays mounted when closed, so an analysis in progress is not lost. */
 export function UnorganizedPanel({ pages, title, isOpen, onClose }: UnorganizedPanelProps) {
-  const [proposalId, setProposalId] = useState<string>()
+  const proposalId = useReviewStore((state) => state.activeProposalId)
   const { data: proposal, error: proposalError } = useProposal(proposalId)
   const startProposal = useStartProposal()
   const scope = nextScope(pages)
 
-  const analyze = () => startProposal.mutate(scope, { onSuccess: ({ id }) => setProposalId(id) })
+  const analyze = () => startProposal.mutate(scope)
 
   const renderContent = () => {
     const failure = startProposal.error ?? proposalError ?? (proposal?.error && new ApiError(proposal.error))
@@ -31,16 +31,8 @@ export function UnorganizedPanel({ pages, title, isOpen, onClose }: UnorganizedP
       return <AnalysisError message={errorMessage(failure)} onRetry={analyze} isRetrying={startProposal.isPending} />
     }
     if (startProposal.isPending || (proposalId && proposal?.status !== 'ready')) return <AnalysisProgress />
-    if (proposal) {
-      return (
-        <Suggestions
-          key={proposal.id}
-          proposal={proposal}
-          changes={proposal.changes!}
-          pages={pages}
-          onApplied={() => setProposalId(undefined)}
-        />
-      )
+    if (proposal && pendingChanges(proposal.changes!, pages).length > 0) {
+      return <Suggestions key={proposal.id} proposal={proposal} pages={pages} />
     }
     return (
       <Button className="h-14 w-full rounded-xl text-xl" onClick={analyze}>

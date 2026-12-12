@@ -41,6 +41,7 @@ Tests cover the logic in `src/lib/` and `src/stores/`, and live in `tests/` beca
 - Data flows `lib/api` -> `hooks/` (TanStack Query) -> page component -> presentational components through props. Components do not call the API directly.
 - The loader of `src/routes/_app.tsx` guards every screen that needs a session: `unauthorized` redirects to `/`.
 - Server data lives in the TanStack Query cache; do not copy it to Zustand or `useState`. The exception is `stores/batch-store.ts`, the applied batches, because the contract has no endpoint to list them.
+- `stores/review-store.ts` keeps the decisions of the user and the active proposal, which the review screen and the side panel share. `hooks/use-review.ts` ignores changes whose note has already moved, because the API does not reject an outdated proposal.
 - The contract has no category either. `lib/para.ts` gets it from the page tree and the paths: a root is a top-level page named like a category, its children are folders, and the rest are notes.
 
 ## Pitfalls
