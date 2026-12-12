@@ -11,6 +11,7 @@
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as AppRouteImport } from './routes/_app'
+import { Route as AppActivityRouteImport } from './routes/_app.activity'
 import { Route as AppOrganizationRouteImport } from './routes/_app.organization'
 import { Route as AppProposalsProposalIdRouteImport } from './routes/_app.proposals.$proposalId'
 
@@ -22,6 +23,11 @@ const IndexRoute = IndexRouteImport.update({
 const AppRoute = AppRouteImport.update({
   id: '/_app',
   getParentRoute: () => rootRouteImport,
+} as any)
+const AppActivityRoute = AppActivityRouteImport.update({
+  id: '/activity',
+  path: '/activity',
+  getParentRoute: () => AppRoute,
 } as any)
 const AppOrganizationRoute = AppOrganizationRouteImport.update({
   id: '/organization',
@@ -36,11 +42,13 @@ const AppProposalsProposalIdRoute = AppProposalsProposalIdRouteImport.update({
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/activity': typeof AppActivityRoute
   '/organization': typeof AppOrganizationRoute
   '/proposals/$proposalId': typeof AppProposalsProposalIdRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/activity': typeof AppActivityRoute
   '/organization': typeof AppOrganizationRoute
   '/proposals/$proposalId': typeof AppProposalsProposalIdRoute
 }
@@ -48,18 +56,20 @@ export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/_app': typeof AppRouteWithChildren
+  '/_app/activity': typeof AppActivityRoute
   '/_app/organization': typeof AppOrganizationRoute
   '/_app/proposals/$proposalId': typeof AppProposalsProposalIdRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/organization' | '/proposals/$proposalId'
+  fullPaths: '/' | '/activity' | '/organization' | '/proposals/$proposalId'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/organization' | '/proposals/$proposalId'
+  to: '/' | '/activity' | '/organization' | '/proposals/$proposalId'
   id:
     | '__root__'
     | '/'
     | '/_app'
+    | '/_app/activity'
     | '/_app/organization'
     | '/_app/proposals/$proposalId'
   fileRoutesById: FileRoutesById
@@ -85,6 +95,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/_app/activity': {
+      id: '/_app/activity'
+      path: '/activity'
+      fullPath: '/activity'
+      preLoaderRoute: typeof AppActivityRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/_app/organization': {
       id: '/_app/organization'
       path: '/organization'
@@ -103,11 +120,13 @@ declare module '@tanstack/react-router' {
 }
 
 interface AppRouteChildren {
+  AppActivityRoute: typeof AppActivityRoute
   AppOrganizationRoute: typeof AppOrganizationRoute
   AppProposalsProposalIdRoute: typeof AppProposalsProposalIdRoute
 }
 
 const AppRouteChildren: AppRouteChildren = {
+  AppActivityRoute: AppActivityRoute,
   AppOrganizationRoute: AppOrganizationRoute,
   AppProposalsProposalIdRoute: AppProposalsProposalIdRoute,
 }

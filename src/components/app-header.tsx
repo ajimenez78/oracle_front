@@ -17,6 +17,9 @@ function Navigation() {
       >
         Organización
       </Link>
+      <Link to="/activity" className={TAB_CLASS} activeProps={{ className: ACTIVE_TAB_CLASS }}>
+        Actividad
+      </Link>
     </nav>
   )
 }

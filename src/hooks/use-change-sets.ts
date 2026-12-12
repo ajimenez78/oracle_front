@@ -1,8 +1,12 @@
-import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { useMutation, useQueryClient, type QueryClient } from '@tanstack/react-query'
 import { pagesQuery } from '@/hooks/use-pages'
 import { api } from '@/lib/api/client'
 import type { ApprovedChange, Proposal } from '@/lib/api/types'
 import { buildBatch, useBatchStore } from '@/stores/batch-store'
+
+/** Also when no screen is using the pages, so the next one does not show old counts. */
+const refetchPages = (queryClient: QueryClient) =>
+  queryClient.invalidateQueries({ queryKey: pagesQuery.queryKey, refetchType: 'all' })
 
 interface ApplyInput {
   proposal: Proposal
@@ -16,9 +20,22 @@ export function useApplyProposal() {
 
   return useMutation({
     mutationFn: ({ proposal, approved }: ApplyInput) => api.applyProposal(proposal.id, approved),
-    onSuccess: (response, { proposal, approved, label }) => {
+    onSuccess: async (response, { proposal, approved, label }) => {
+      await refetchPages(queryClient)
       addBatch(buildBatch(proposal, approved, response, label))
-      return queryClient.invalidateQueries(pagesQuery)
+    },
+  })
+}
+
+export function useUndoChangeSet() {
+  const queryClient = useQueryClient()
+  const markUndone = useBatchStore((state) => state.markUndone)
+
+  return useMutation({
+    mutationFn: (batchId: string) => api.undoChangeSet(batchId),
+    onSuccess: async (_, batchId) => {
+      await refetchPages(queryClient)
+      markUndone(batchId)
     },
   })
 }
