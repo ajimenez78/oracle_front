@@ -56,12 +56,13 @@ Tests cover the logic in `src/lib/` and `src/stores/`, and live in `tests/` beca
 - `GET /api/auth/notion` is a full browser navigation, not a `fetch`. The backend returns to the frontend URL, with an `error` query parameter if something failed.
 - `POST /api/proposals` is asynchronous: poll `GET /api/proposals/{id}` until `status` is `ready` or `failed`.
 - Base UI behavior on `error.code`, never on `error.message`, which is meant for logs.
-- Not decided yet, ask before assuming: cookie or bearer session, and how the browser reaches the API. The backend has no CORS and Vite has no proxy configured.
+- The browser reaches the API on the same domain as the site: CloudFront sends `/api/*` to the backend. Call it with relative URLs (`/api/pages`). The session is the `HttpOnly` cookie `oracle_session`, which the browser sends by itself, so the code never handles a token. The backend has no CORS on purpose.
+- Vite has no proxy for `/api` yet, so local development does not reach the backend.
 - Never call `apply` or `undo` without an explicit user action.
 
 ## Deployment
 
-The `oracle-dev-front` stack (`infra/hosting.yml`, region `eu-south-2`) is a private S3 bucket behind CloudFront: https://d3fg3ugbcqvkxj.cloudfront.net. It is public.
+The `oracle-dev-front` stack (`infra/hosting.yml`, region `eu-south-2`) is a private S3 bucket behind CloudFront: https://d3fg3ugbcqvkxj.cloudfront.net. It is public. The same distribution sends `/api/*`, without cache, to the API Gateway of the backend (`ApiDomain` and `ApiStage` parameters): if that API is ever created again, its domain changes and `ApiDomain` must be updated.
 
 Every push to `main`, `develop`, `feature/*`, `bugfix/*`, `release/*` or `hotfix/*` runs tests, lint and build and publishes the site (`.github/workflows/deploy-dev.yml`). Treat those pushes as deployments: all branches share this one site, so the last push replaces whatever was there.
 
@@ -72,7 +73,7 @@ aws cloudformation deploy --region eu-south-2 --stack-name oracle-dev-front \
   --template-file infra/hosting.yml --capabilities CAPABILITY_NAMED_IAM
 ```
 
-The template includes a CloudFront function (`SpaFallback`) that serves `index.html` for the routes of the app. **It is not deployed yet**: until then, only `/` can be opened directly or reloaded on the public site.
+A CloudFront function (`SpaFallback`) serves `index.html` for the routes of the app, so any of them can be opened directly or reloaded.
 
 ## Conventions
 

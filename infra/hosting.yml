@@ -1,6 +1,16 @@
 AWSTemplateFormatVersion: "2010-09-09"
 Description: Static hosting of the Oracle frontend (private S3 bucket behind CloudFront)
 
+Parameters:
+  ApiDomain:
+    Type: String
+    Description: Domain of the backend API Gateway (oracle-dev stack)
+    Default: 96vqm329yg.execute-api.eu-south-2.amazonaws.com
+  ApiStage:
+    Type: String
+    Description: Stage of the backend API Gateway
+    Default: dev
+
 Resources:
   SiteBucket:
     Type: AWS::S3::Bucket
@@ -51,6 +61,12 @@ Resources:
             DomainName: !GetAtt SiteBucket.RegionalDomainName
             OriginAccessControlId: !Ref SiteAccessControl
             S3OriginConfig: {}
+          - Id: api
+            DomainName: !Ref ApiDomain
+            OriginPath: !Sub "/${ApiStage}"
+            CustomOriginConfig:
+              OriginProtocolPolicy: https-only
+              OriginSSLProtocols: [TLSv1.2]
         DefaultCacheBehavior:
           TargetOriginId: site
           ViewerProtocolPolicy: redirect-to-https
@@ -59,6 +75,17 @@ Resources:
           FunctionAssociations:
             - EventType: viewer-request
               FunctionARN: !GetAtt SpaFallback.FunctionARN
+        # Site and API share the domain, so the browser sends the session cookie
+        # to the API and no CORS is needed
+        CacheBehaviors:
+          - PathPattern: /api/*
+            TargetOriginId: api
+            ViewerProtocolPolicy: https-only
+            AllowedMethods: [GET, HEAD, OPTIONS, PUT, POST, PATCH, DELETE]
+            Compress: true
+            CachePolicyId: 4135ea2d-6df8-44a3-9df3-4b5a84be39ad # AWS managed: CachingDisabled
+            # API Gateway rejects requests with the Host of CloudFront
+            OriginRequestPolicyId: b689b0a8-53d0-40ab-baf2-68738e2966ac # AWS managed: AllViewerExceptHostHeader
 
   SiteBucketPolicy:
     Type: AWS::S3::BucketPolicy
